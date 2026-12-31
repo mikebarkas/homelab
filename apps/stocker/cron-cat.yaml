@@ -10,11 +10,19 @@ spec:
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
       template:
         spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: cat-cron
-              image: mikebarkas/homelab-stocker:1.0.0
+              image: ghcr.io/mikebarkas/homelab-stocker:1.1.0@sha256:2b2d40a349bd771400923cf1fe4b15ee9637ff6a7a2de3f317047cf658bb7b54
               imagePullPolicy: IfNotPresent
               envFrom:
                 - secretRef:
@@ -22,4 +30,17 @@ spec:
               env:
                 - name: STOCK_SYMBOL
                   value: "CAT"
-          restartPolicy: OnFailure
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 128Mi
+          # Never (not OnFailure) so each retry is a new pod and failed logs are kept.
+          restartPolicy: Never
